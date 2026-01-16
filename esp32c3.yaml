@@ -1,0 +1,111 @@
+esphome:
+  name: esp32c3
+  friendly_name: ESP32C3
+
+# esp32:
+#   board: esp32-c3-devkitm-1
+#   framework:
+#     type: esp-idf
+
+esp32:
+  board: esp32-c3-devkitm-1
+  variant: esp32c3
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP_CONSOLE_UART_NONE: "y"
+      CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG: "y"
+
+# Enable logging
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: DEBUG
+  
+# Enable Home Assistant API
+api:
+  encryption:
+    key: "aCrrpVFepe0iVreEcPb+oKTxfhJGN9F//AH7EJZuVgo="
+
+ota:
+  - platform: esphome
+    password: "ebe22b59e0d3843d36033f05879de7d4"
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: "Esp32C3 Fallback Hotspot"
+    password: "IurqygaE7Pk6"
+
+captive_portal:
+
+web_server:
+  version: 1   
+############################################################################3
+
+uart:
+  id: modbus_bus
+  tx_pin: GPIO21
+  rx_pin: GPIO20
+  baud_rate: 9600
+  stop_bits: 1
+
+modbus:
+  id: modbus1
+  uart_id: modbus_bus
+
+modbus_controller:
+  - id: my_inverter
+    address: 0x01
+    modbus_id: modbus1
+    setup_priority: -10
+    # Додамо невелику затримку для стабільності модуля
+    update_interval: 10s
+
+# Сенсори йдуть окремим блоком, посилаючись на контролер вище
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: my_inverter
+    name: "PV Input Voltage"
+    address: 0x0213
+    unit_of_measurement: "V"
+    register_type: holding
+    value_type: U_WORD
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: my_inverter
+    name: "PV Input Power"
+    address: 0x0211
+    unit_of_measurement: "W"
+    register_type: holding
+    value_type: U_DWORD # Потужність часто йде як 32-бітне число
+
+  - platform: modbus_controller
+    modbus_controller_id: my_inverter
+    name: "Battery Voltage"
+    address: 0x0231
+    unit_of_measurement: "V"
+    register_type: holding
+    value_type: U_WORD
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: my_inverter
+    name: "Battery Charge Current"
+    address: 0x0227
+    unit_of_measurement: "A"
+    register_type: holding
+    value_type: U_WORD
+
+  - platform: modbus_controller
+    modbus_controller_id: my_inverter
+    name: "AC Output Load"
+    address: 0x022D
+    unit_of_measurement: "%"
+    register_type: holding
+    value_type: U_WORD
